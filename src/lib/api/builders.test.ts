@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { campInstant } from "@/lib/domain/time";
 import { DEFAULT_RULES, type RuleSettings } from "@/lib/domain/types";
-import { getCampData, getElephantData } from "@/lib/data";
+import { sampleCampData, sampleElephantData } from "@/lib/data/sample";
 import { CAMP_ID, SECOND_CAMP_ID } from "@/lib/mock";
 import { buildAlerts, buildElephant, buildHerd, unreadAlertIds } from "./builders";
 
 const now = campInstant("2026-12-06", 14 + 2 / 60);
-const camp = getCampData(CAMP_ID, now)!;
+const camp = sampleCampData(CAMP_ID, now)!;
 const rules = (patch: Partial<{ [K in keyof RuleSettings]: Partial<RuleSettings[K]> }>): RuleSettings => ({
   noMovement: { ...DEFAULT_RULES.noMovement, ...patch.noMovement },
   belowBaseline: { ...DEFAULT_RULES.belowBaseline, ...patch.belowBaseline },
@@ -34,7 +34,7 @@ describe("buildHerd", () => {
   });
 
   it("returns 0 rows for the second camp", () => {
-    const c2 = getCampData(SECOND_CAMP_ID, now)!;
+    const c2 = sampleCampData(SECOND_CAMP_ID, now)!;
     const h = buildHerd(c2, now, true, DEFAULT_RULES);
     expect(h.rows).toEqual([]);
     expect(h.counts).toEqual({ all: 0, attention: 0, offline: 0 });
@@ -42,7 +42,7 @@ describe("buildHerd", () => {
   });
 
   it("flags an unknown camp as not found", () => {
-    expect(getCampData("nope", now)).toBeNull();
+    expect(sampleCampData("nope", now)).toBeNull();
   });
 });
 
@@ -75,7 +75,7 @@ describe("buildAlerts", () => {
   });
 
   it("second camp has no alerts", () => {
-    const c2 = getCampData(SECOND_CAMP_ID, now)!;
+    const c2 = sampleCampData(SECOND_CAMP_ID, now)!;
     expect(buildAlerts(c2, now, true, DEFAULT_RULES, {}, "all").alerts).toEqual([]);
   });
 });
@@ -106,7 +106,7 @@ describe("rule settings flow through", () => {
 
 describe("buildElephant", () => {
   it("returns the evaluation and rules", () => {
-    const found = getElephantData("03", now)!;
+    const found = sampleElephantData("03", now)!;
     const e = buildElephant(found.data, "03", now, true, DEFAULT_RULES)!;
     expect(e.elephant.id).toBe("03");
     expect(e.evaluation.status).toBe("low");
@@ -116,7 +116,7 @@ describe("buildElephant", () => {
   });
 
   it("unknown elephant is not found", () => {
-    expect(getElephantData("99", now)).toBeNull();
+    expect(sampleElephantData("99", now)).toBeNull();
     expect(buildElephant(camp, "99", now, true, DEFAULT_RULES)).toBeNull();
   });
 });

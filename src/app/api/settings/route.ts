@@ -18,7 +18,7 @@ export async function PUT(req: NextRequest) {
     return error(400, "Body must be JSON");
   }
   const current = await cookieStore.getSettings();
-  const result = applySettingsPatch(current, body, getCamps().map((c) => c.id));
+  const result = applySettingsPatch(current, body, (await getCamps()).map((c) => c.id));
   if (!result.ok) return error(400, result.error);
   await cookieStore.saveSettings(result.settings);
   return json(result.settings);

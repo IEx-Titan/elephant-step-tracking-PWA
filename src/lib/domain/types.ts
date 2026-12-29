@@ -17,16 +17,20 @@ export interface Elephant {
   campId: string;
   collar: {
     id: string;
-    battery: number;
-    signal: Signal;
+    /** null while the collars do not report it. */
+    battery: number | null;
+    signal: Signal | null;
     lastSyncAt: string;
-    firmware: string;
+    firmware: string | null;
   };
   /** Camp date of the first full day of data. */
   firstDataDate: string;
 }
 
-/** Steps per clock hour in camp time. `null` = no data for that hour. */
+/**
+ * Steps per clock hour in camp time. `null` = no data for that hour.
+ * The hour of the last sync holds the steps up to then.
+ */
 export interface DaySteps {
   elephantId: string;
   date: string;

@@ -10,7 +10,8 @@ export type Tab = "elephants" | "alerts" | "settings";
 /** Matches Tailwind's `md` breakpoint, where the sidebar + detail pane layout starts. */
 export const WIDE_QUERY = "(min-width: 768px)";
 export const SELECTION_PARAM = "e";
-export const ELEPHANT_ID = /^(0[1-9]|1[0-2])$/;
+/** Collar number, at least two digits. Whether it exists is up to the API. */
+export const ELEPHANT_ID = /^\d{2,16}$/;
 
 /** A valid elephant id from a search param value, else null. */
 export function parseSelectedId(value: string | string[] | null | undefined): string | null {

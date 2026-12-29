@@ -1,6 +1,6 @@
 # Step Monitor
 
-A progressive web app for the veterinarians at the National Elephant Institute (NEI), Lampang, Thailand. Vets use it, mostly on an iPhone or iPad installed to the Home Screen, to check each elephant's step count from a neck collar and to see which elephants need a look. Until real collar data exists, the app serves deterministic dummy data.
+A progressive web app for the veterinarians at the National Elephant Institute (NEI), Lampang, Thailand. Vets use it, mostly on an iPhone or iPad installed to the Home Screen, to check each elephant's step count from a neck collar and to see which elephants need a look. Without a database the app shows made-up sample data.
 
 ## Run
 

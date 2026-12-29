@@ -1,6 +1,7 @@
 import { ElephantDetail } from "@/components/ElephantDetail";
 import { SelectionDefaults } from "@/components/SelectionDefaults";
 import { SplitLayout } from "@/components/SplitLayout";
+import { hasDatabase } from "@/lib/db";
 import { parseSelectedId, SELECTION_PARAM } from "@/lib/herd/selection";
 import { SettingsScreen } from "./SettingsScreen";
 
@@ -16,7 +17,7 @@ export default async function SettingsPage({
       <SplitLayout
         phoneView="list"
         selectedId={selectedId}
-        list={<SettingsScreen />}
+        list={<SettingsScreen sampleData={!hasDatabase()} />}
         detail={
           selectedId ? (
             <ElephantDetail id={selectedId} />

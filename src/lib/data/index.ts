@@ -1,34 +1,28 @@
-// The only module that knows the data is dummy. To use real collar data,
-// replace the bodies below; the builders and the UI stay the same.
+// Where the screens' data comes from: the database when one is connected,
+// otherwise sample data. The only module that knows there are two sources.
 
 import type { CampData } from "@/lib/api/builders";
-import { generateDummyData } from "@/lib/mock";
+import { getDb } from "@/lib/db";
 import type { Camp, Elephant } from "@/lib/domain/types";
-import { campInstant } from "@/lib/domain/time";
+import { dbCampData, dbCamps, dbElephantData } from "./database";
+import { sampleCampData, sampleCamps, sampleElephantData } from "./sample";
 
-/** Camps do not depend on the time. */
-export function getCamps(): Camp[] {
-  return generateDummyData(campInstant("2000-01-01", 12)).camps;
+export async function getCamps(): Promise<Camp[]> {
+  const db = await getDb();
+  return db ? dbCamps(db) : sampleCamps();
 }
 
 /** `null` for an unknown camp. */
-export function getCampData(campId: string, now: Date): CampData | null {
-  const d = generateDummyData(now);
-  const camp = d.camps.find((c) => c.id === campId);
-  if (!camp) return null;
-  const elephants = d.elephants.filter((e) => e.campId === campId);
-  const ids = new Set(elephants.map((e) => e.id));
-  return {
-    camp,
-    elephants,
-    days: d.days.filter((x) => ids.has(x.elephantId)),
-    historicalAlerts: d.historicalAlerts.filter((a) => ids.has(a.elephantId)),
-  };
+export async function getCampData(campId: string, now: Date): Promise<CampData | null> {
+  const db = await getDb();
+  return db ? dbCampData(db, campId, now) : sampleCampData(campId, now);
 }
 
-/** The elephant's camp data, or null for an unknown id. */
-export function getElephantData(id: string, now: Date): { elephant: Elephant; data: CampData } | null {
-  const d = generateDummyData(now);
-  const elephant = d.elephants.find((e) => e.id === id);
-  return elephant ? { elephant, data: getCampData(elephant.campId, now)! } : null;
+/** The elephant and its camp, or null for an unknown id. */
+export async function getElephantData(
+  id: string,
+  now: Date,
+): Promise<{ elephant: Elephant; data: CampData } | null> {
+  const db = await getDb();
+  return db ? dbElephantData(db, id, now) : sampleElephantData(id, now);
 }

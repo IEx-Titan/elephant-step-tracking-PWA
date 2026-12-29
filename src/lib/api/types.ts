@@ -13,7 +13,7 @@ export interface Settings {
   rules: RuleSettings;
   notifications: { push: boolean; quietHours: QuietHours };
   language: Language;
-  /** "14:02" pins "now" to 14:02 camp time today while the data is dummy. */
+  /** "14:02" pins "now" to 14:02 camp time today. Only used with sample data. */
   demoTime: DemoTime;
 }
 
@@ -34,6 +34,7 @@ export interface HerdRow {
 
 export interface HerdResponse {
   now: string;
+  /** The data is made up: no database is connected. */
   demo: boolean;
   camp: Camp;
   /** Latest sync among collars that aren't offline. */

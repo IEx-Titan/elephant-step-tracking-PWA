@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   const filter = params.get("filter") ?? "unread";
   if (filter !== "unread" && filter !== "all") return error(400, "filter must be unread or all");
   const campId = params.get("campId") ?? settings.campId;
-  const data = getCampData(campId, t.now);
+  const data = await getCampData(campId, t.now);
   if (!data) return error(404, `Unknown camp: ${campId}`);
   const read = await cookieStore.getReadIds();
   return json(buildAlerts(data, t.now, t.demo, settings.rules, read, filter));
