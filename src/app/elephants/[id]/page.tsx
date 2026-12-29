@@ -2,8 +2,7 @@ import { notFound } from "next/navigation";
 import { ElephantDetail } from "@/components/ElephantDetail";
 import { ElephantList } from "@/components/ElephantList";
 import { SplitLayout } from "@/components/SplitLayout";
-
-const VALID_ID = /^(0[1-9]|1[0-2])$/;
+import { ELEPHANT_ID } from "@/lib/herd/selection";
 
 export default async function ElephantPage({
   params,
@@ -11,7 +10,7 @@ export default async function ElephantPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  if (!VALID_ID.test(id)) notFound();
+  if (!ELEPHANT_ID.test(id)) notFound();
   return (
     <SplitLayout
       phoneView="detail"

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { buildHerd } from "@/lib/api/builders";
-import { getCampData } from "@/lib/data";
+import { sampleCampData } from "@/lib/data/sample";
 import { campInstant } from "@/lib/domain/time";
 import { DEFAULT_RULES } from "@/lib/domain/types";
 import { CAMP_ID } from "@/lib/mock";
 import { ago, visibleHerd } from "./view";
 
 const now = campInstant("2026-12-06", 14 + 2 / 60);
-const rows = buildHerd(getCampData(CAMP_ID, now)!, now, true, DEFAULT_RULES).rows;
+const rows = buildHerd(sampleCampData(CAMP_ID, now)!, now, true, DEFAULT_RULES).rows;
 const ids = (o: Parameters<typeof visibleHerd>[1]) => visibleHerd(rows, o).map((r) => r.id);
 const base = { filter: "all", query: "", sort: "attention" } as const;
 

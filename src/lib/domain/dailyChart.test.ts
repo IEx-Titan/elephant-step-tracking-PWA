@@ -94,7 +94,7 @@ describe("dayTooltip", () => {
   it("formats complete, partial and missing days", () => {
     expect(dayTooltip(day("2026-12-01", 7564))).toBe("Tue 1 Dec · 7,564 steps");
     expect(dayTooltip(day("2026-12-05", 2991, true))).toBe("Today so far · 2,991 steps");
-    expect(dayTooltip(day("2026-12-02", null))).toBe("Wed 2 Dec · no data");
+    expect(dayTooltip(day("2026-12-02", null))).toBe("Wed 2 Dec · not enough data");
   });
 });
 

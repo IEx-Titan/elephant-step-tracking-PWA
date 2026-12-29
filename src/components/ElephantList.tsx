@@ -90,7 +90,7 @@ export function ElephantList({ selectedId }: { selectedId?: string }) {
       );
     } else if (data.counts.all === 0) {
       body = (
-        <EmptyState title="No collars in this camp yet">Add a collar to start collecting steps.</EmptyState>
+        <EmptyState title="No collars in this camp yet">An elephant shows up here once its collar sends data.</EmptyState>
       );
     } else if (q) {
       body = (
@@ -120,7 +120,7 @@ export function ElephantList({ selectedId }: { selectedId?: string }) {
         <span className="flex items-center gap-2 text-xs text-muted">
           {data?.demo && (
             <span className="rounded border border-line px-1.5 py-0.5 text-[10px] font-semibold">
-              Demo data
+              Sample data
             </span>
           )}
           Updated {updatedMin === null ? "—" : ago(updatedMin)}

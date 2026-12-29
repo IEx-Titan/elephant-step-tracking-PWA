@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
   const t = nowFor(req.nextUrl, settings);
   if (t instanceof Response) return t;
   const campId = req.nextUrl.searchParams.get("campId") ?? settings.campId;
-  const data = getCampData(campId, t.now);
+  const data = await getCampData(campId, t.now);
   if (!data) return error(404, `Unknown camp: ${campId}`);
   const read = await cookieStore.getReadIds();
   await cookieStore.markRead(unreadAlertIds(data, t.now, settings.rules, read), t.now);

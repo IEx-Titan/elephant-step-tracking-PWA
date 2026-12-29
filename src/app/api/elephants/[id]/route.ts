@@ -11,7 +11,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/elephants/[i
   const settings = await cookieStore.getSettings();
   const t = nowFor(req.nextUrl, settings);
   if (t instanceof Response) return t;
-  const found = getElephantData(id, t.now);
+  const found = await getElephantData(id, t.now);
   const body = found && buildElephant(found.data, id, t.now, t.demo, settings.rules);
   return body ? json(body) : error(404, `Unknown elephant: ${id}`);
 }

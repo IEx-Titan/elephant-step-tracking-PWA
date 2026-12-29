@@ -97,14 +97,14 @@ export function generateDummyData(now: Date): DummyData {
       const date = addCampDays(today, -d);
       days.push({ elephantId: r.id, date, hours: fullDay(idx, r, date, false) });
     }
-    // Today ends at the last sync: later hours have no data yet. The hour
-    // that contains the sync carries its full-hour value; metrics pro-rates it.
-    const lastHour = Math.floor(campHour(lastSync) + (campDate(lastSync) === today ? 0 : -24));
+    // Today ends at the last sync: later hours have no data yet, and the hour
+    // that contains the sync only has the part before it.
+    const syncHour = campHour(lastSync) + (campDate(lastSync) === today ? 0 : -24);
     const todayFull = fullDay(idx, r, today, true);
     days.push({
       elephantId: r.id,
       date: today,
-      hours: todayFull.map((v, h) => (h <= lastHour ? v : null)),
+      hours: todayFull.map((v, h) => (h < syncHour ? Math.round(v * Math.min(1, syncHour - h)) : null)),
     });
 
     elephants.push({

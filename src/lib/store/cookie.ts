@@ -22,7 +22,7 @@ const OPTIONS = {
 export const cookieStore: Store = {
   async getSettings() {
     const jar = await cookies();
-    const ids = getCamps().map((c) => c.id);
+    const ids = (await getCamps()).map((c) => c.id);
     return decodeSettings(jar.get(SETTINGS_COOKIE)?.value, ids);
   },
   async saveSettings(settings) {

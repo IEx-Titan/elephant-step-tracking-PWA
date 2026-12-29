@@ -10,6 +10,7 @@ import {
   type Status,
 } from "./types";
 import {
+  MS_DAY,
   MS_HOUR,
   MS_MINUTE,
   addCampDays,
@@ -25,8 +26,14 @@ export const RESTING_STEPS_PER_HOUR = 150;
 export const ACTIVE_STEPS_PER_HOUR = 2400;
 /** Below-baseline is only evaluated once the average-to-now reaches this. */
 export const MIN_BASELINE_STEPS = 800;
-/** Full days of data needed for a baseline. */
+/** Days of data needed for a baseline. */
 export const BASELINE_DAYS = 7;
+/** How many days back to look for them, so one bad day does not reset the baseline. */
+export const BASELINE_LOOKBACK_DAYS = 14;
+/** A day counts from this many hours of data: GPS drops out now and then. */
+export const MIN_HOURS_PER_DAY = 20;
+/** Fewer than this in an hour is GPS wobble, not a sign that the elephant moved. */
+export const MOVING_STEPS_PER_HOUR = 30;
 
 export type CellState = "active" | "resting" | "nodata";
 
@@ -39,7 +46,7 @@ export interface ActivityCell {
 
 export interface DayTotal {
   date: string;
-  /** null = no data for that day. Today is partial (up to the last sync). */
+  /** null = too little data that day. Today is partial (up to the last sync). */
   steps: number | null;
   today: boolean;
 }
@@ -50,13 +57,13 @@ export interface Evaluation {
   lastSyncAt: string;
   minutesSinceSync: number;
 
-  /** Steps today, counted only up to the last sync. */
+  /** Steps today, up to the last sync. */
   stepsToday: number;
-  /** 24 values: whole hours, the last partial hour pro-rated, null after the last sync. */
+  /** 24 values. The hour of the last sync is partial; null after it, and where data is missing. */
   todayHours: (number | null)[];
-  /** 7-day average per clock hour, or null with fewer than 7 full days. */
+  /** Average per clock hour over the last 7 days with data, or null with fewer. */
   avgHours: number[] | null;
-  /** 7-day average cumulated up to the last sync. */
+  /** That average added up over the hours today has data for, up to the last sync. */
   avgToNow: number | null;
   /** (today - avgToNow) / avgToNow * 100; null without a baseline. */
   deltaPct: number | null;
@@ -100,8 +107,8 @@ export interface Evaluation {
 
 const sum = (a: readonly (number | null)[]) => a.reduce<number>((s, v) => s + (v ?? 0), 0);
 const iso = (ms: number) => new Date(ms).toISOString();
-const isFull = (h: readonly (number | null)[] | undefined): h is number[] =>
-  !!h && h.length === 24 && h.every((v) => v != null);
+const hasEnoughData = (h: readonly (number | null)[] | undefined): h is readonly (number | null)[] =>
+  !!h && h.filter((v) => v != null).length >= MIN_HOURS_PER_DAY;
 
 export function formatDuration(minutes: number): string {
   const m = Math.max(0, Math.round(minutes));
@@ -136,31 +143,31 @@ export function evaluateElephant(
 
   const raw = hoursOn(0);
   const todayHours: (number | null)[] = Array.from({ length: 24 }, (_, h) => {
-    const v = raw?.[h] ?? null;
-    if (v == null) return null;
-    if (h + 1 <= cutH) return v;
-    if (h < cutH) return Math.round(v * (cutH - h));
-    return null;
+    return h < cutH ? (raw?.[h] ?? null) : null;
   });
   const stepsToday = sum(todayHours);
 
-  // 7-day hourly average: needs the 7 previous days complete.
-  const prev = Array.from({ length: BASELINE_DAYS }, (_, i) => hoursOn(-(i + 1)));
-  const avgHours = prev.every(isFull)
-    ? Array.from({ length: 24 }, (_, h) => sum(prev.map((p) => p![h])) / BASELINE_DAYS)
-    : null;
-  let fullPrev = 0;
-  while (fullPrev < BASELINE_DAYS && isFull(prev[fullPrev])) fullPrev++;
-  const baselineBuilding = avgHours === null;
-  const baselineDay = baselineBuilding ? Math.min(BASELINE_DAYS, fullPrev + 1) : null;
+  // 7-day hourly average: the 7 most recent days with enough data.
+  const prev = Array.from({ length: BASELINE_LOOKBACK_DAYS }, (_, i) => hoursOn(-(i + 1)))
+    .filter(hasEnoughData)
+    .slice(0, BASELINE_DAYS);
+  const baselineBuilding = prev.length < BASELINE_DAYS;
+  const baselineDay = baselineBuilding ? prev.length + 1 : null;
+  const avgHours = baselineBuilding
+    ? null
+    : Array.from({ length: 24 }, (_, h) => {
+        const known = prev.map((p) => p[h]).filter((v) => v != null);
+        return known.length ? sum(known) / known.length : 0;
+      });
+  /** Average for clock hour h, for as much of it as today covers; 0 where today has no data. */
+  const avgUpToSync = (h: number) =>
+    avgHours && todayHours[h] != null ? avgHours[h] * Math.min(1, cutH - h) : 0;
 
   let avgToNow: number | null = null;
   let deltaPct: number | null = null;
   if (avgHours) {
     avgToNow = 0;
-    for (let h = 0; h < 24; h++) {
-      avgToNow += h + 1 <= cutH ? avgHours[h] : h < cutH ? avgHours[h] * (cutH - h) : 0;
-    }
+    for (let h = 0; h < 24; h++) avgToNow += avgUpToSync(h);
     deltaPct = avgToNow > 0 ? ((stepsToday - avgToNow) / avgToNow) * 100 : null;
   }
 
@@ -175,10 +182,10 @@ export function evaluateElephant(
     let ca = 0;
     for (let h = 0; h < 24; h++) {
       const v = todayHours[h];
-      if (v == null) break;
+      if (v == null) continue;
       const whole = h + 1 <= cutH;
       ct += v;
-      ca += whole ? avgHours[h] : avgHours[h] * (cutH - h);
+      ca += avgUpToSync(h);
       if (ca >= MIN_BASELINE_STEPS && ct < ca * keep) {
         crossedMs = whole ? todayStart + (h + 1) * MS_HOUR : lastSyncMs;
         break;
@@ -186,17 +193,22 @@ export function evaluateElephant(
     }
   }
 
-  // Last step: latest hour with steps > 0, today first, then yesterday.
+  // Last step: the end of the latest hour with real movement, going back as far
+  // as the baseline does. If there is none, the start of the data: an elephant
+  // that has been still for days must stay flagged.
   let lastStepMs: number | null = null;
-  for (let h = 23; h >= 0 && lastStepMs === null; h--) {
-    const v = todayHours[h];
-    if (v != null && v > 0) lastStepMs = h + 1 <= cutH ? todayStart + (h + 1) * MS_HOUR : lastSyncMs;
+  let moved = false;
+  for (let d = 0; d >= -BASELINE_LOOKBACK_DAYS && !moved; d--) {
+    const hours = d === 0 ? todayHours : hoursOn(d);
+    const dayStart = todayStart + d * MS_DAY;
+    for (let h = 23; h >= 0 && !moved && hours; h--) {
+      const v = hours[h];
+      if (v == null) continue;
+      moved = v >= MOVING_STEPS_PER_HOUR;
+      lastStepMs = Math.min(lastSyncMs, dayStart + (moved ? h + 1 : h) * MS_HOUR);
+    }
   }
   const yesterday = hoursOn(-1);
-  for (let h = 23; h >= 0 && lastStepMs === null && yesterday; h--) {
-    const v = yesterday[h];
-    if (v != null && v > 0) lastStepMs = todayStart - (24 - (h + 1)) * MS_HOUR;
-  }
   const minutesSinceStep = lastStepMs === null ? null : Math.max(0, (nowMs - lastStepMs) / MS_MINUTE);
   const nm = rules.noMovement;
   const noMove =
@@ -263,9 +275,10 @@ export function evaluateElephant(
   }
 
   // Daily totals: n-1 previous days plus today (partial).
+  // Days with too little data have no total: it would look like a lazy day.
   const totalOn = (offset: number): number | null => {
     const h = hoursOn(offset);
-    return h ? sum(h) : null;
+    return hasEnoughData(h) ? sum(h) : null;
   };
   const series = (n: number): DayTotal[] => {
     const out: DayTotal[] = [];
@@ -274,8 +287,8 @@ export function evaluateElephant(
     return out;
   };
   const avgOfPrev = (n: number): number | null => {
-    const t = Array.from({ length: n }, (_, i) => totalOn(-(i + 1)));
-    return t.every((x) => x !== null) ? sum(t) / n : null;
+    const t = Array.from({ length: n }, (_, i) => totalOn(-(i + 1))).filter((x) => x !== null);
+    return t.length >= n / 2 ? sum(t) / t.length : null;
   };
 
   return {

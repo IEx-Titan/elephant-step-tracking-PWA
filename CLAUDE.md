@@ -2,15 +2,18 @@
 
 # Elephant step monitor — vet PWA
 
-A progressive web app for the veterinarians at the National Elephant Institute (NEI), Lampang, Thailand, to remotely check the **step count** of each elephant in a camp, mostly at night when nobody is watching. A neck collar counts steps and syncs them; this app shows them and flags elephants that need a look.
+A progressive web app for the veterinarians at the National Elephant Institute (NEI), Lampang, Thailand, to remotely check the **step count** of each elephant in a camp, mostly at night when nobody is watching. A neck collar sends data; this app turns it into step counts and flags elephants that need a look.
 
 - **Users:** NEI vets. Mostly iPhone, some iPad, using the app installed to the Home Screen (iOS Safari standalone mode, iOS 16.4+).
 - **Scope:** step count only. Temperature, heart rate and SpO₂ are out of scope until step tracking is complete and proven useful. Do not add UI for them.
-- **Backend:** there is no real collar data yet. The app serves deterministic **dummy data** from its own route handlers. Build every screen against the API contract in `docs/spec.md` so real data can replace the generator later without UI changes.
+- **Steps are the number the vets see.** Collars send GPS for now, so steps are estimated from distance in `src/lib/domain/steps.ts`. That formula is a placeholder a teammate will replace; keep the conversion in that one file and never show distance instead of steps.
+- **Backend:** collars post to `/api/telemetry`, stored in Postgres when `DATABASE_URL` is set. Without it the app serves deterministic **sample data**. Build every screen against the API contract in `docs/spec.md`, so both work.
+- **Where the elephants are is sensitive.** Never return coordinates from an API or show them on a screen, and keep real locations out of this public repo: there is no sign-in yet.
 
 ## Read before building
 
 - `docs/spec.md` — screens, behaviour, alert rules, data model and API contract. **The source of truth.**
+- `docs/TELEMETRY.md` — how collars send data, database setup, tables.
 - `docs/reference/figma/*.png` — the wireframe frames (iPhone 390×844, iPad 1180×820) and the component sheet. Match the layout, spacing and hierarchy.
 - `docs/reference/lofi-prototype.html` — a working single-file prototype of the whole app. Use it as the reference for behaviour, the rules engine (`metrics()`), the mock data generator (`buildHerd()`), chart drawing and edge cases. Port logic from it; don't copy its string-built HTML.
 - `docs/reference/prototype-screens/*.png` — the prototype's states that the wireframe doesn't show (week/month charts, offline, no movement, new collar, sheets).
@@ -26,7 +29,9 @@ A progressive web app for the veterinarians at the National Elephant Institute (
   - `src/app/` — routes and API route handlers (`src/app/api/...`)
   - `src/lib/domain/` — types, metrics and the alert rules engine. Pure functions, no React, no I/O. Fully unit-tested.
   - `src/lib/mock/` — the seeded dummy-data generator
-  - `src/lib/store/` — persistence behind an interface (dummy now, a database later)
+  - `src/lib/db/` — Postgres connection and schema; `testDb.ts` runs the real SQL in tests (PGlite)
+  - `src/lib/telemetry/` — storing collar batches
+  - `src/lib/store/` — per-browser settings and read state behind an interface
   - `src/components/` — UI components, named after the Figma components (ElephantRow, StatusPill, TabBar, AlertRow, SettingsRow, StatTile, FilterChips, Button)
 - Time: step data is bucketed by **clock hour in camp time, Asia/Bangkok (UTC+7)**. Store and send timestamps as ISO 8601 UTC; convert only for bucketing and display. Never rely on the server's or the browser's local time zone.
 
@@ -37,7 +42,8 @@ npm ci               # install
 npm run dev          # dev server on :3000
 npm run lint         # ESLint
 npm run typecheck    # next typegen + tsc --noEmit
-npm test             # unit tests (Vitest, once added)
+npm test             # unit tests (Vitest)
+npm run simulate     # post made-up collar data to a local server with a database
 npm run build        # production build
 ```
 
@@ -56,15 +62,6 @@ npm run build        # production build
 
 ## Current state of the repo
 
-The placeholder website is gone. What exists now:
+All screens in `docs/spec.md` §3 are built, installable and work offline. Real data flows: GPS fixes → metres per hour (`domain/distance.ts`) → steps (`domain/steps.ts`, placeholder) → alert rules (`domain/metrics.ts`).
 
-- `src/lib/domain/` — types, camp-time helpers, `evaluateElephant` rules engine (tested)
-- `src/lib/mock/` — seeded dummy-data generator (`generateDummyData`, `CAMP_ID`, `SECOND_CAMP_ID`)
-- `src/lib/api/` — shared response/settings types, `now` resolution, settings validation and the pure response builders (tested)
-- `src/lib/store/` — `Store` interface with a cookie implementation (settings, read state)
-- `src/lib/data/` — `getCampData` etc.; the only module that knows the data is dummy
-- `src/app/api/` — thin route handlers for the endpoints in `docs/spec.md` §6
-- `src/components/` — `Button`, `StatusPill`, `TabBar`, `ElephantList`, `SplitLayout`
-- `src/app/` — page stubs: `/`, `/elephants/[id]`, `/alerts`, `/settings`, `/install`
-
-Not built yet: the real screens, the service worker and manifest, web push.
+Not built yet: stored alert history, web push, sign-in, Thai.

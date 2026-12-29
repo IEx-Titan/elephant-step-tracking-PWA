@@ -16,7 +16,7 @@ export const RULE_TITLE: Record<RuleKey, string> = {
 
 export const RULE_DESCRIPTION: Record<RuleKey, string> = {
   noMovement:
-    "Alert when a collar records no steps for this long. Night-time resting may need a longer window — to confirm with the vets.",
+    "Alert when a collar records no steps for this long. Steps are estimated from GPS, which only sees moves of about 25 m or more, so a sleeping or tethered elephant also counts as not moving.",
   belowBaseline:
     "Alert when steps so far today fall this far below the collar’s own 7-day average for the same time of day. Needs a week of data per collar.",
   collarOffline: "Alert when a collar has not synced for this long.",

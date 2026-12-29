@@ -3,6 +3,6 @@ import { getCamps } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
-  return json(getCamps());
+export async function GET() {
+  return json(await getCamps());
 }

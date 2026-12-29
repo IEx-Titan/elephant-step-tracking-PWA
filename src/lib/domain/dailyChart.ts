@@ -128,9 +128,9 @@ export function dailyChartGeometry(input: {
   };
 }
 
-/** Tap text: "Tue 1 Dec · 7,564 steps", "Today so far · 2,991 steps" or "… · no data". */
+/** Tap text: "Tue 1 Dec · 7,564 steps", "Today so far · 2,991 steps" or "… · not enough data". */
 export function dayTooltip(d: DayTotal): string {
-  return `${d.today ? "Today so far" : dayName(d.date)} · ${d.steps == null ? "no data" : `${formatSteps(d.steps)} steps`}`;
+  return `${d.today ? "Today so far" : dayName(d.date)} · ${d.steps == null ? "not enough data" : `${formatSteps(d.steps)} steps`}`;
 }
 
 /** Daily average · Lowest day · Days below baseline, over complete days with data. */

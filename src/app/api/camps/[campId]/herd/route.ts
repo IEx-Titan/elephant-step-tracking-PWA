@@ -11,7 +11,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/camps/[campI
   const settings = await cookieStore.getSettings();
   const t = nowFor(req.nextUrl, settings);
   if (t instanceof Response) return t;
-  const data = getCampData(campId, t.now);
+  const data = await getCampData(campId, t.now);
   if (!data) return error(404, `Unknown camp: ${campId}`);
   return json(buildHerd(data, t.now, t.demo, settings.rules));
 }

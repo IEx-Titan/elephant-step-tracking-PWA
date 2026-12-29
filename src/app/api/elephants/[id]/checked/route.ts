@@ -11,7 +11,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/elephants/[
   const settings = await cookieStore.getSettings();
   const t = nowFor(req.nextUrl, settings);
   if (t instanceof Response) return t;
-  const found = getElephantData(id, t.now);
+  const found = await getElephantData(id, t.now);
   if (!found) return error(404, `Unknown elephant: ${id}`);
   const read = await cookieStore.getReadIds();
   const ids = unreadAlertIds(found.data, t.now, settings.rules, read, id);

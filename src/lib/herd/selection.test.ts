@@ -15,7 +15,9 @@ describe("parseSelectedId", () => {
   it("accepts valid ids and rejects the rest", () => {
     expect(parseSelectedId("07")).toBe("07");
     expect(parseSelectedId(["11", "03"])).toBe("11");
-    expect(parseSelectedId("13")).toBeNull();
+    expect(parseSelectedId("13")).toBe("13");
+    expect(parseSelectedId("103")).toBe("103");
+    expect(parseSelectedId("../x")).toBeNull();
     expect(parseSelectedId("7")).toBeNull();
     expect(parseSelectedId("")).toBeNull();
     expect(parseSelectedId(undefined)).toBeNull();
@@ -73,6 +75,6 @@ describe("defaultSelectionHref", () => {
   it("does nothing once selected (no loop) or without data", () => {
     expect(defaultSelectionHref({ ...base, tab: "alerts", selectedId: "07" })).toBeNull();
     expect(defaultSelectionHref({ ...base, tab: "alerts", defaultId: null })).toBeNull();
-    expect(defaultSelectionHref({ ...base, tab: "alerts", defaultId: "99" })).toBeNull();
+    expect(defaultSelectionHref({ ...base, tab: "alerts", defaultId: "x" })).toBeNull();
   });
 });

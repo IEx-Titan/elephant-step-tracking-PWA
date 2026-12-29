@@ -36,7 +36,9 @@ export function pickBanner(ev: Evaluation, elephant: Elephant): Banner | null {
     return {
       kind: "offline",
       title: "Collar offline",
-      text: `No data since ${formatCampTime(ev.lastSyncAt)} (${formatDuration(ev.minutesSinceSync)}). Battery was ${elephant.collar.battery}% at the last sync.`,
+      text: `No data since ${formatCampTime(ev.lastSyncAt)} (${formatDuration(ev.minutesSinceSync)}).${
+        elephant.collar.battery === null ? "" : ` Battery was ${elephant.collar.battery}% at the last sync.`
+      }`,
     };
   }
   if (ev.rules.noMovement.triggered && ev.lastStepAt !== null && ev.minutesSinceStep !== null) {
@@ -112,19 +114,33 @@ export function hourTooltip(
   );
 }
 
-export const collarCardLine = (elephant: Elephant, ev: Evaluation): string =>
-  ev.rules.collarOffline.triggered
-    ? `Battery ${elephant.collar.battery}% at last sync · Last sync ${formatCampTime(ev.lastSyncAt)} · No signal`
-    : `Battery ${elephant.collar.battery}% · Synced ${agoText(ev.minutesSinceSync)} · Signal ${elephant.collar.signal}`;
+/** One line about the collar. Leaves out what the collar does not report. */
+export function collarCardLine(elephant: Elephant, ev: Evaluation): string {
+  const { battery, signal } = elephant.collar;
+  const parts = ev.rules.collarOffline.triggered
+    ? [
+        battery !== null && `Battery ${battery}% at last sync`,
+        `Last sync ${formatCampTime(ev.lastSyncAt)}`,
+        signal !== null && "No signal",
+      ]
+    : [
+        battery !== null && `Battery ${battery}%`,
+        `Synced ${agoText(ev.minutesSinceSync)}`,
+        signal !== null && `Signal ${signal}`,
+      ];
+  return parts.filter(Boolean).join(" · ");
+}
 
 export function collarRows(elephant: Elephant, ev: Evaluation): { label: string; value: string }[] {
   const offline = ev.rules.collarOffline.triggered;
-  return [
-    { label: "Battery", value: `${elephant.collar.battery}%${offline ? " at last sync" : ""}` },
+  const { battery, signal, firmware } = elephant.collar;
+  const rows = [
+    { label: "Battery", value: battery === null ? null : `${battery}%${offline ? " at last sync" : ""}` },
     { label: "Last sync", value: `${formatCampTime(ev.lastSyncAt)} (${agoText(ev.minutesSinceSync)})` },
-    { label: "Signal", value: offline ? "none" : elephant.collar.signal },
-    { label: "Firmware", value: elephant.collar.firmware },
+    { label: "Signal", value: signal !== null && offline ? "none" : signal },
+    { label: "Firmware", value: firmware },
   ];
+  return rows.filter((r): r is { label: string; value: string } => r.value !== null);
 }
 
 /** Labels under the 24-cell strip. The first cell is yesterday unless it is 23:00 now. */

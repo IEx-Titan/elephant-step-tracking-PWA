@@ -109,6 +109,17 @@ describe("compareText and labels", () => {
   });
 });
 
+describe("collars that only send GPS", () => {
+  const { elephant, ev } = scenario("07");
+  const bare = { ...elephant, collar: { ...elephant.collar, battery: null, signal: null, firmware: null } };
+  it("leaves out battery, signal and firmware instead of making them up", () => {
+    expect(pickBanner(ev, bare)!.text).toBe("No data since 10:40 (3 h 22 m).");
+    expect(collarCardLine(bare, ev)).toBe("Last sync 10:40");
+    expect(collarCardLine(bare, { ...scenario("01").ev, minutesSinceSync: 2 })).toBe("Synced 2 min ago");
+    expect(collarRows(bare, ev).map((r) => r.label)).toEqual(["Last sync"]);
+  });
+});
+
 describe("dayTiles", () => {
   it("normal: active time, longest rest, last step", () => {
     const { ev } = scenario("01");

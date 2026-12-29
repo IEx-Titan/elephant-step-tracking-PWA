@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateDummyData, historicalAlerts } from "@/lib/mock";
-import { evaluateElephant } from "./metrics";
-import { campInstant } from "./time";
+import { MOVING_STEPS_PER_HOUR, evaluateElephant } from "./metrics";
+import { addCampDays, campInstant } from "./time";
 import { DEFAULT_RULES, type DaySteps, type RuleSettings } from "./types";
 
 const at = (h: number, date = "2026-12-05") => campInstant(date, h);
@@ -66,15 +66,15 @@ describe("scenarios at 14:02 camp time", () => {
     expect(alerts.find((a) => a.type === "below_baseline")!.title).toBe("Low activity: Elephant 03");
   });
 
-  it("07 counts steps only up to 10:40", () => {
+  it("07 counts distance only up to 10:40", () => {
     const r = byId["07"];
     expect(r.lastSyncAt).toBe(at(10 + 40 / 60).toISOString());
     expect(r.todayHours.slice(11).every((v) => v === null)).toBe(true);
     const data = generateDummyData(NOW);
     const raw = data.days.find((d) => d.elephantId === "07" && d.date === "2026-12-05")!.hours;
-    const expected =
-      raw.slice(0, 10).reduce<number>((s, v) => s + (v ?? 0), 0) + Math.round(raw[10]! * (40 / 60));
-    expect(r.stepsToday).toBe(expected);
+    // The 10:00 hour already holds just its first 40 minutes: it is not scaled again.
+    expect(r.todayHours[10]).toBe(raw[10]);
+    expect(r.stepsToday).toBe(raw.slice(0, 11).reduce<number>((s, v) => s + (v ?? 0), 0));
     expect(r.alerts[0].detail).toBe("No data for 3 h 22 m");
   });
 
@@ -164,18 +164,6 @@ describe("edge cases", () => {
     expect(run(NOW, "03")).toEqual(run(NOW, "03"));
   });
 
-  it("needs 7 full days: a hole in the week disables the baseline", () => {
-    const data = generateDummyData(NOW);
-    const e = data.elephants.find((x) => x.id === "03")!;
-    const days: DaySteps[] = data.days.map((d) =>
-      d.elephantId === "03" && d.date === "2026-12-02" ? { ...d, hours: d.hours.map((v, h) => (h === 5 ? null : v)) } : d,
-    );
-    const r = evaluateElephant(e, days, NOW);
-    expect(r.avgHours).toBeNull();
-    expect(r.baselineDay).toBe(3);
-    expect(r.alerts).toEqual([]);
-  });
-
   it("historical alerts match the prototype", () => {
     const h = historicalAlerts(NOW);
     expect(h.map((a) => a.id)).toEqual([
@@ -185,5 +173,71 @@ describe("edge cases", () => {
       "collar_offline-07-2026-12-03",
     ]);
     expect(h.every((a) => a.readAt !== null)).toBe(true);
+  });
+});
+
+describe("gaps in real collar data", () => {
+  const data = generateDummyData(NOW);
+  const elephant = (id: string) => data.elephants.find((x) => x.id === id)!;
+  /** Evaluate `id` with its hours changed: (value, hour, days before today) => value. */
+  const withHours = (id: string, f: (v: number | null, h: number, ago: number) => number | null) => {
+    const days: DaySteps[] = data.days.map((d) => {
+      const ago = Math.round((Date.parse("2026-12-05") - Date.parse(d.date)) / 86_400_000);
+      return d.elephantId === id ? { ...d, hours: d.hours.map((v, h) => f(v, h, ago)) } : d;
+    });
+    return evaluateElephant(elephant(id), days, NOW);
+  };
+
+  it("a few missing hours do not cost the baseline", () => {
+    const r = withHours("03", (v, h, ago) => (ago === 3 && h < 4 ? null : v));
+    expect(r.baselineBuilding).toBe(false);
+    // The average for those hours comes from the other six days.
+    const others = [1, 2, 4, 5, 6, 7].map((ago) => {
+      const date = addCampDays("2026-12-05", -ago);
+      return data.days.find((d) => d.elephantId === "03" && d.date === date)!.hours[2]!;
+    });
+    expect(r.avgHours![2]).toBeCloseTo(others.reduce((x, y) => x + y) / 6);
+    expect(r.alerts.map((a) => a.type)).toEqual(["below_baseline"]);
+  });
+
+  it("a day with too little data is skipped, and an earlier day takes its place", () => {
+    const r = withHours("03", (v, h, ago) => (ago === 3 && h < 5 ? null : v));
+    expect(r.baselineBuilding).toBe(false);
+    expect(r.week.find((d) => d.date === "2026-12-02")!.steps).toBeNull();
+    expect(r.weekAvg).toBeGreaterThan(0);
+  });
+
+  it("no baseline with fewer than 7 usable days in the last 14", () => {
+    const r = withHours("03", (v, _h, ago) => (ago >= 7 ? null : v));
+    expect(r.baselineBuilding).toBe(true);
+    expect(r.baselineDay).toBe(7);
+    expect(r.alerts).toEqual([]);
+  });
+
+  it("hours missing today are left out of the comparison, not counted as standing still", () => {
+    // 01 is a normal elephant; its collar had no GPS from 06:00 to 11:00.
+    const r = withHours("01", (v, h, ago) => (ago === 0 && h >= 6 && h < 11 ? null : v));
+    expect(r.stepsToday).toBeLessThan(run(NOW, "01").stepsToday * 0.6);
+    expect(Math.abs(r.deltaPct!)).toBeLessThan(25);
+    expect(r.alerts).toEqual([]);
+  });
+
+  it("still flags an elephant that has not moved for days", () => {
+    const r = withHours("01", (v, _h, ago) => (ago <= 2 && v !== null ? 0 : v));
+    expect(r.lastStepAt).toBe(at(0, "2026-12-03").toISOString());
+    expect(r.alerts.map((a) => a.type)).toEqual(["no_movement"]);
+  });
+
+  it("flags one that has never moved, from the start of its data", () => {
+    const r = withHours("12", (v) => (v === null ? null : 0));
+    expect(r.lastStepAt).toBe(at(0, "2026-12-03").toISOString());
+    expect(r.status).toBe("low");
+  });
+
+  it("GPS wobble does not count as movement", () => {
+    const wobble = (m: number) => withHours("01", (v, h, ago) => (ago === 0 && h >= 9 && v !== null ? m : v));
+    expect(wobble(MOVING_STEPS_PER_HOUR - 1).rules.noMovement.triggered).toBe(true);
+    expect(wobble(MOVING_STEPS_PER_HOUR - 1).lastStepAt).toBe(at(9).toISOString());
+    expect(wobble(MOVING_STEPS_PER_HOUR).rules.noMovement.triggered).toBe(false);
   });
 });
