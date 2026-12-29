@@ -120,6 +120,20 @@ interface Alert {
 }
 ```
 
+### 4.1 Distance from GPS
+
+The collars send GPS fixes, not steps (docs/TELEMETRY.md). Distance per clock hour is worked out from them in `src/lib/domain/distance.ts`:
+
+1. **Thin:** take the median position of each 5-minute window. This absorbs stray fixes and gives the same result whether a collar reports every second or every 5 minutes.
+2. **Ignore wobble:** a GPS position drifts by several metres around a sleeping elephant. A move counts only once the elephant is 25 m from where it last settled.
+3. **Drop jumps:** faster than 4 m/s (14 km/h) over 5 minutes is a GPS error or a truck, not walking.
+4. **Don't guess:** fixes more than 90 minutes apart are not joined. Hours without data are unknown, not zero.
+5. **Split** each move over the clock hours it spans, in camp time.
+
+In simulation (GPS error 5-10 m, one fix a minute), adding up the raw fixes credits a motionless elephant with 170-340 m an hour; these rules give 0-30 m. Walking at 0.9 km/h or more comes out 0-3% low, slow grazing (0.24 km/h) 16-20% low. **[confirm]** all thresholds with a real collar left lying still for a few hours.
+
+GPS cannot see movement on the spot: shifting weight, swaying, or walking within about 25 m, for example on a chain. A step count can.
+
 ## 5. Alert rules (draft **[confirm]**)
 
 Evaluated per elephant at time `now`, using only data up to the collar's last sync.
@@ -174,6 +188,7 @@ interface AlertsResponse { now: string; demo: boolean; unreadCount: number; aler
 | POST | `/api/alerts/:id/read` | 204 |
 | POST | `/api/alerts/read-all?campId=` | 204 |
 | POST | `/api/elephants/:id/checked` | 204 (marks that elephant's alerts read) |
+| POST | `/api/telemetry` | 202 with counts. GPS fixes from the collars; needs the API key. See docs/TELEMETRY.md |
 | GET / PUT | `/api/settings` | `Settings`. PUT takes a partial object, rejects unknown keys and out-of-range values with 400, and returns the merged settings. |
 
 Settings limits (assumptions **[confirm]**): no-movement 1–12 h, below-baseline 10–90 %, collar-offline 1–24 h.

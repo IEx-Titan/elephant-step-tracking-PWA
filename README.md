@@ -16,4 +16,5 @@ npm run build
 
 - [CLAUDE.md](CLAUDE.md): stack, structure and rules for every change
 - [docs/spec.md](docs/spec.md): screens, behaviour, alert rules, data model
+- [docs/TELEMETRY.md](docs/TELEMETRY.md): how collars send data, and setting up the database
 - [docs/CLAUDE_WORKFLOW.md](docs/CLAUDE_WORKFLOW.md): how issues and PRs are worked
